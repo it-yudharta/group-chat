@@ -18,6 +18,7 @@ const draft = ref('')
 const list = ref<HTMLElement | null>(null)
 const unseen = ref(0)
 const replyTo = ref<number | null>(null)
+const selectedMessageId = ref<number | null>(null)
 
 const colors = ['#2563eb', '#db2777', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#dc2626']
 const colorOf = (n: string) =>
@@ -94,10 +95,15 @@ function submit() {
 
 function startReply(messageId: number) {
   replyTo.value = messageId
+  selectedMessageId.value = null
 }
 
 function cancelReply() {
   replyTo.value = null
+}
+
+function selectMessage(messageId: number) {
+  selectedMessageId.value = selectedMessageId.value === messageId ? null : messageId
 }
 
 function onEnter(e: KeyboardEvent) {
@@ -193,7 +199,7 @@ onMounted(async () => {
             <UBadge :label="day" color="neutral" variant="subtle" size="sm" />
           </div>
           <div
-            class="flex gap-2"
+            class="flex gap-2 group/message"
             :class="[m.author === username ? 'flex-row-reverse' : '', head ? 'mt-3' : 'mt-1']"
           >
             <span
@@ -206,7 +212,7 @@ onMounted(async () => {
             </span>
             <span v-else class="size-8 shrink-0" />
             <div
-              class="flex max-w-[80%] flex-col"
+              class="flex max-w-[80%] flex-col gap-1"
               :class="m.author === username ? 'items-end' : ''"
             >
               <span v-if="head" class="mb-0.5 text-xs text-muted">{{ m.author }}</span>
@@ -218,28 +224,29 @@ onMounted(async () => {
                 <div class="font-semibold text-muted">{{ repliedTo.author }}</div>
                 <div class="line-clamp-2 text-muted">{{ repliedTo.text }}</div>
               </div>
-              <div
-                class="group relative flex max-w-full flex-col whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm"
-                :class="
-                  m.author === username
-                    ? 'rounded-tr-sm bg-primary text-inverted'
-                    : 'rounded-tl-sm bg-elevated'
-                "
-              >
-                {{ m.text }}
+              <div class="flex items-end gap-2" :class="m.author === username ? 'flex-row-reverse' : ''">
+                <div
+                  class="relative flex max-w-full flex-col whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm cursor-pointer transition-all"
+                  :class="
+                    m.author === username
+                      ? 'rounded-tr-sm bg-primary text-inverted'
+                      : 'rounded-tl-sm bg-elevated'
+                  "
+                  @click="selectMessage(m.id)"
+                >
+                  {{ m.text }}
+                </div>
                 <UButton
-                  v-if="joined"
-                  class="invisible absolute -left-9 top-0 group-hover:visible"
-                  :class="[m.author === username ? 'left-auto -right-9' : '']"
+                  v-if="joined && (selectedMessageId === m.id || (m.author === username && joined))"
                   color="neutral"
                   variant="ghost"
                   size="xs"
                   icon="i-lucide-reply"
                   aria-label="Balas"
-                  @click="startReply(m.id)"
+                  @click.stop="startReply(m.id)"
                 />
               </div>
-              <time class="mt-0.5 text-[10px] text-muted">{{ timeLabel(m.createdAt) }}</time>
+              <time class="text-[10px] text-muted">{{ timeLabel(m.createdAt) }}</time>
             </div>
           </div>
         </template>
