@@ -18,6 +18,12 @@ export class ChatRoom extends DurableObject<Cloudflare.Env> {
       created_at INTEGER NOT NULL,
       reply_to INTEGER REFERENCES messages(id)
     )`)
+    // Migration: Add reply_to column if it doesn't exist
+    try {
+      ctx.storage.sql.exec('SELECT reply_to FROM messages LIMIT 0')
+    } catch {
+      ctx.storage.sql.exec('ALTER TABLE messages ADD COLUMN reply_to INTEGER REFERENCES messages(id)')
+    }
   }
 
   async fetch(request: Request): Promise<Response> {
