@@ -17,6 +17,7 @@ const joined = ref(false)
 const draft = ref('')
 const list = ref<HTMLElement | null>(null)
 const unseen = ref(0)
+const replyTo = ref<number | null>(null)
 
 const colors = ['#2563eb', '#db2777', '#16a34a', '#d97706', '#7c3aed', '#0891b2', '#dc2626']
 const colorOf = (n: string) =>
@@ -41,8 +42,10 @@ const timeLabel = (t: number) =>
 const items = computed(() =>
   messages.value.map((m: ChatMessage, i) => {
     const prev = messages.value[i - 1]
+    const repliedTo = m.replyTo ? messages.value.find((msg) => msg.id === m.replyTo) : null
     return {
       m,
+      repliedTo,
       day: !prev || dayLabel(prev.createdAt) !== dayLabel(m.createdAt) ? dayLabel(m.createdAt) : '',
       head: !prev || prev.author !== m.author || dayLabel(prev.createdAt) !== dayLabel(m.createdAt),
     }
@@ -83,7 +86,18 @@ function join() {
 
 function submit() {
   const text = draft.value.trim()
-  if (text && send(text)) draft.value = ''
+  if (text && send(text, replyTo.value ?? undefined)) {
+    draft.value = ''
+    replyTo.value = null
+  }
+}
+
+function startReply(messageId: number) {
+  replyTo.value = messageId
+}
+
+function cancelReply() {
+  replyTo.value = null
 }
 
 function onEnter(e: KeyboardEvent) {
@@ -174,7 +188,7 @@ onMounted(async () => {
         <p v-if="!items.length" class="py-10 text-center text-sm text-muted">
           Belum ada pesan. Mulai percakapan!
         </p>
-        <template v-for="{ m, day, head } in items" :key="m.id">
+        <template v-for="{ m, repliedTo, day, head } in items" :key="m.id">
           <div v-if="day" class="my-3 flex justify-center">
             <UBadge :label="day" color="neutral" variant="subtle" size="sm" />
           </div>
@@ -197,7 +211,15 @@ onMounted(async () => {
             >
               <span v-if="head" class="mb-0.5 text-xs text-muted">{{ m.author }}</span>
               <div
-                class="whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm"
+                v-if="repliedTo"
+                class="mb-1 border-l-2 border-muted pl-2 text-xs"
+                :class="m.author === username ? 'text-right' : ''"
+              >
+                <div class="font-semibold text-muted">{{ repliedTo.author }}</div>
+                <div class="line-clamp-2 text-muted">{{ repliedTo.text }}</div>
+              </div>
+              <div
+                class="group relative flex max-w-full flex-col whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-sm"
                 :class="
                   m.author === username
                     ? 'rounded-tr-sm bg-primary text-inverted'
@@ -205,6 +227,17 @@ onMounted(async () => {
                 "
               >
                 {{ m.text }}
+                <UButton
+                  v-if="joined"
+                  class="invisible absolute -left-9 top-0 group-hover:visible"
+                  :class="[m.author === username ? 'left-auto -right-9' : '']"
+                  color="neutral"
+                  variant="ghost"
+                  size="xs"
+                  icon="i-lucide-reply"
+                  aria-label="Balas"
+                  @click="startReply(m.id)"
+                />
               </div>
               <time class="mt-0.5 text-[10px] text-muted">{{ timeLabel(m.createdAt) }}</time>
             </div>
@@ -221,7 +254,23 @@ onMounted(async () => {
       />
     </div>
 
-    <form class="flex items-end gap-2" @submit.prevent="submit">
+    <form class="relative flex items-end gap-2" @submit.prevent="submit">
+      <div v-if="replyTo" class="absolute -top-14 left-0 right-0 flex items-center gap-2 rounded-t-lg border border-b-0 border-default bg-muted/40 px-3 py-2">
+        <div class="flex-1 text-xs">
+          <div class="font-semibold text-muted">
+            {{ messages.find((m) => m.id === replyTo)?.author }}
+          </div>
+          <div class="line-clamp-1 text-muted">{{ messages.find((m) => m.id === replyTo)?.text }}</div>
+        </div>
+        <UButton
+          color="neutral"
+          variant="ghost"
+          size="xs"
+          icon="i-lucide-x"
+          aria-label="Batalkan balas"
+          @click="cancelReply"
+        />
+      </div>
       <UTextarea
         v-model="draft"
         class="flex-1"

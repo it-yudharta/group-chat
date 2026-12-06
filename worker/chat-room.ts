@@ -1,7 +1,10 @@
 import { DurableObject } from 'cloudflare:workers'
 import { z } from 'zod'
 
-const incomingSchema = z.object({ text: z.string().trim().min(1).max(2000) })
+const incomingSchema = z.object({
+  text: z.string().trim().min(1).max(2000),
+  replyTo: z.number().int().positive().optional(),
+})
 
 type Attachment = { name: string }
 
@@ -12,7 +15,8 @@ export class ChatRoom extends DurableObject<Cloudflare.Env> {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       author TEXT NOT NULL,
       text TEXT NOT NULL,
-      created_at INTEGER NOT NULL
+      created_at INTEGER NOT NULL,
+      reply_to INTEGER REFERENCES messages(id)
     )`)
   }
 
@@ -25,7 +29,7 @@ export class ChatRoom extends DurableObject<Cloudflare.Env> {
 
     const history = this.ctx.storage.sql
       .exec(
-        `SELECT id, author, text, created_at AS createdAt FROM
+        `SELECT id, author, text, created_at AS createdAt, reply_to AS replyTo FROM
            (SELECT * FROM messages ORDER BY id DESC LIMIT 200) ORDER BY id`,
       )
       .toArray()
@@ -50,15 +54,16 @@ export class ChatRoom extends DurableObject<Cloudflare.Env> {
     const createdAt = Date.now()
     const row = this.ctx.storage.sql
       .exec<{ id: number }>(
-        'INSERT INTO messages (author, text, created_at) VALUES (?, ?, ?) RETURNING id',
+        'INSERT INTO messages (author, text, created_at, reply_to) VALUES (?, ?, ?, ?) RETURNING id',
         name,
         result.data.text,
         createdAt,
+        result.data.replyTo ?? null,
       )
       .one()
     this.broadcast({
       type: 'message',
-      message: { id: row.id, author: name, text: result.data.text, createdAt },
+      message: { id: row.id, author: name, text: result.data.text, createdAt, replyTo: result.data.replyTo },
     })
   }
 

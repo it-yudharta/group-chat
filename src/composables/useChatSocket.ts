@@ -41,9 +41,9 @@ export function useChatSocket(groupId: string) {
     open()
   }
 
-  function send(text: string) {
+  function send(text: string, replyTo?: number) {
     if (socket?.readyState !== WebSocket.OPEN) return false
-    socket.send(JSON.stringify({ text }))
+    socket.send(JSON.stringify({ text, replyTo }))
     return true
   }
 

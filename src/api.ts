@@ -9,6 +9,7 @@ export interface ChatMessage {
   author: string
   text: string
   createdAt: number
+  replyTo?: number
 }
 
 export type ServerEvent =
@@ -43,6 +44,11 @@ export function connectChat(id: string, name: string): WebSocket {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws'
   const qs = new URLSearchParams({ name })
   return new WebSocket(`${proto}://${location.host}/api/groups/${encodeURIComponent(id)}/ws?${qs}`)
+}
+
+export interface ReplyMessage {
+  text: string
+  replyTo?: number
 }
 
 const adjectives = ['Ceria', 'Cepat', 'Bijak', 'Tenang', 'Lucu', 'Gesit', 'Ramah', 'Santai']
